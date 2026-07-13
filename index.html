@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>초등 교과 평어 자동 생성기</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .animate-fade-in-up {
+      animation: fadeInUp 0.3s ease-out forwards;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin {
+      animation: spin 1s linear infinite;
+    }
+
+    /* Custom scrollbar for better look */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9; 
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1; 
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8; 
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 pb-12">
+
+  <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-2 text-indigo-600">
+        <i data-lucide="clipboard-list" class="w-7 h-7"></i>
+        <h1 class="text-xl font-bold tracking-tight">초등 교과 평어 자동 생성기</h1>
+      </div>
+      <div class="text-sm text-slate-500 hidden sm:block">
+        AI 기반 수행평가 코멘트 어시스턴트
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      
+      <!-- Left Column: Input Form -->
+      <div class="lg:col-span-4 space-y-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <h2 class="text-lg font-semibold mb-4 flex items-center gap-2 text-slate-800">
+            <i data-lucide="book-open" class="text-indigo-500 w-5 h-5"></i>
+            평가 정보 입력
+          </h2>
+          
+          <div class="space-y-4">
+            
+            <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-xl p-6 transition-colors hover:border-indigo-400 bg-slate-50 relative group">
+              
+              <!-- State: No File -->
+              <div id="no-file-state" class="flex flex-col items-center justify-center text-center space-y-3 block">
+                <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
+                  <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                </div>
+                <div>
+                  <p class="text-sm font-medium text-slate-700">수행평가 계획서 PDF 업로드</p>
+                  <p class="text-xs text-slate-500 mt-1">이곳을 클릭하거나 파일을 끌어다 놓으세요.</p>
+                </div>
+                <input 
+                  type="file" 
+                  id="file-input"
+                  accept="application/pdf" 
+                  class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  title="PDF 파일 업로드"
+                />
+              </div>
+
+              <!-- State: File Selected -->
+              <div id="file-selected-state" class="flex items-center justify-between bg-white border border-slate-200 p-3 rounded-lg shadow-sm relative z-10 hidden">
+                <div class="flex items-center gap-3 overflow-hidden">
+                  <div class="p-2 bg-indigo-50 text-indigo-600 rounded-lg shrink-0">
+                    <i data-lucide="file" class="w-5 h-5"></i>
+                  </div>
+                  <div class="truncate">
+                    <p id="file-name" class="text-sm font-medium text-slate-700 truncate max-w-[150px] sm:max-w-[200px]"></p>
+                    <p id="file-size" class="text-xs text-slate-500"></p>
+                  </div>
+                </div>
+                <button 
+                  id="clear-file-btn"
+                  class="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors shrink-0"
+                  title="파일 삭제"
+                >
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-indigo-50 rounded-lg p-4 text-sm text-indigo-800 flex gap-2">
+              <i data-lucide="info" class="shrink-0 mt-0.5 text-indigo-600 w-[18px] h-[18px]"></i>
+              <p>업로드된 PDF의 모든 단원 내용이 종합적으로 반영된 평어가 단원 표시 없이 각 수준별로 25개씩 생성됩니다.</p>
+            </div>
+
+            <div id="error-container" class="bg-red-50 text-red-600 p-3 rounded-lg text-sm flex items-start gap-2 hidden">
+              <i data-lucide="alert-circle" class="shrink-0 mt-0.5 w-4 h-4"></i>
+              <span id="error-message"></span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <button
+                id="btn-excellent"
+                class="py-3 px-2 rounded-lg font-medium text-white shadow-sm transition-all flex flex-col items-center justify-center gap-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 hover:shadow"
+              >
+                <div class="icon-container flex items-center justify-center h-5 w-5">
+                   <i data-lucide="check-circle" class="w-[18px] h-[18px] default-icon"></i>
+                   <i data-lucide="loader-2" class="w-[18px] h-[18px] loading-icon animate-spin hidden"></i>
+                </div>
+                잘함 생성
+              </button>
+              <button
+                id="btn-good"
+                class="py-3 px-2 rounded-lg font-medium text-white shadow-sm transition-all flex flex-col items-center justify-center gap-1.5 text-sm bg-emerald-600 hover:bg-emerald-700 hover:shadow"
+              >
+                <div class="icon-container flex items-center justify-center h-5 w-5">
+                   <i data-lucide="check-circle" class="w-[18px] h-[18px] default-icon"></i>
+                   <i data-lucide="loader-2" class="w-[18px] h-[18px] loading-icon animate-spin hidden"></i>
+                </div>
+                보통 생성
+              </button>
+              <button
+                id="btn-needs-improvement"
+                class="py-3 px-2 rounded-lg font-medium text-white shadow-sm transition-all flex flex-col items-center justify-center gap-1.5 text-sm bg-amber-500 hover:bg-amber-600 hover:shadow"
+              >
+                <div class="icon-container flex items-center justify-center h-5 w-5">
+                   <i data-lucide="check-circle" class="w-[18px] h-[18px] default-icon"></i>
+                   <i data-lucide="loader-2" class="w-[18px] h-[18px] loading-icon animate-spin hidden"></i>
+                </div>
+                노력요함 생성
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Output Display -->
+      <div class="lg:col-span-8">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 h-full flex flex-col overflow-hidden min-h-[600px]">
+          
+          <!-- Empty State (Initial) -->
+          <div id="empty-state" class="flex-1 flex flex-col items-center justify-center text-slate-400 p-8 text-center block">
+            <i data-lucide="file-text" class="w-16 h-16 mb-4 text-slate-300 stroke-[1.5]"></i>
+            <h3 class="text-lg font-medium text-slate-600 mb-2">결과가 이곳에 표시됩니다</h3>
+            <p class="max-w-sm text-sm">
+              왼쪽에 PDF 파일을 업로드하고 원하시는 수준의 생성 버튼을 누르면 AI가 맞춤형 평어를 생성합니다.
+            </p>
+          </div>
+
+          <!-- Results View (Hidden Initially) -->
+          <div id="results-container" class="flex flex-col h-full hidden">
+            <!-- Tabs -->
+            <div class="flex border-b border-slate-200 bg-slate-50/50">
+              <button data-tab="잘함" class="tab-btn flex-1 py-4 px-6 text-center font-medium transition-colors border-b-2 border-indigo-600 text-indigo-600 bg-white">
+                잘함 (<span id="count-excellent">0</span>개)
+              </button>
+              <button data-tab="보통" class="tab-btn flex-1 py-4 px-6 text-center font-medium transition-colors border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50">
+                보통 (<span id="count-good">0</span>개)
+              </button>
+              <button data-tab="노력요함" class="tab-btn flex-1 py-4 px-6 text-center font-medium transition-colors border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:bg-slate-50">
+                노력요함 (<span id="count-needs-improvement">0</span>개)
+              </button>
+            </div>
+            
+            <!-- Result List -->
+            <div class="p-6 overflow-y-auto flex-1 bg-slate-50 relative">
+               <div id="results-list" class="space-y-4">
+                  <!-- Generated items will be appended here -->
+               </div>
+               
+               <!-- No Results Message (For active tab) -->
+               <div id="no-results-msg" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 hidden">
+                 <p id="no-results-text">생성된 결과가 없습니다. 좌측에서 버튼을 눌러 생성해주세요.</p>
+               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 z-50 hidden">
+    <i data-lucide="check-circle" class="w-[18px] h-[18px] text-green-400"></i>
+    <span id="toast-message">클립보드에 복사되었습니다.</span>
+  </div>
+
+  <script>
+    // Initialize Lucide icons
+    lucide.createIcons();
+
+    // API Key (Provided by execution environment)
+    const apiKey = ""; 
+
+    // State Variables
+    let currentPdfFile = null;
+    let currentPdfBase64 = '';
+    let currentLoadingLevel = null;
+    let resultsData = {
+      '잘함': [],
+      '보통': [],
+      '노력요함': []
+    };
+    let activeTab = '잘함';
+
+    // DOM Elements
+    const fileInput = document.getElementById('file-input');
+    const noFileState = document.getElementById('no-file-state');
+    const fileSelectedState = document.getElementById('file-selected-state');
+    const fileNameEl = document.getElementById('file-name');
+    const fileSizeEl = document.getElementById('file-size');
+    const clearFileBtn = document.getElementById('clear-file-btn');
+    const dropZone = document.getElementById('drop-zone');
+    
+    const errorContainer = document.getElementById('error-container');
+    const errorMessage = document.getElementById('error-message');
+    
+    const btnExcellent = document.getElementById('btn-excellent');
+    const btnGood = document.getElementById('btn-good');
+    const btnNeedsImprovement = document.getElementById('btn-needs-improvement');
+    
+    const emptyState = document.getElementById('empty-state');
+    const resultsContainer = document.getElementById('results-container');
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const resultsList = document.getElementById('results-list');
+    const noResultsMsg = document.getElementById('no-results-msg');
+    const noResultsText = document.getElementById('no-results-text');
+    
+    const countExcellent = document.getElementById('count-excellent');
+    const countGood = document.getElementById('count-good');
+    const countNeedsImprovement = document.getElementById('count-needs-improvement');
+    
+    const toast = document.getElementById('toast');
+    const toastMsgText = document.getElementById('toast-message');
+
+    // Helper Functions
+    function showToast(message) {
+      toastMsgText.textContent = message;
+      toast.classList.remove('hidden');
+      toast.classList.add('animate-fade-in-up');
+      
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('animate-fade-in-up');
+      }, 3000);
+    }
+
+    function showError(msg) {
+      if (msg) {
+        errorMessage.textContent = msg;
+        errorContainer.classList.remove('hidden');
+      } else {
+        errorContainer.classList.add('hidden');
+      }
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('클립보드에 복사되었습니다.');
+      } catch (err) {
+        // Fallback for older browsers
+        try {
+          const textArea = document.createElement("textarea");
+          textArea.value = text;
+          document.body.appendChild(textArea);
+          textArea.select();
+          document.execCommand("copy");
+          document.body.removeChild(textArea);
+          showToast('클립보드에 복사되었습니다.');
+        } catch(fallbackErr) {
+          showError('복사에 실패했습니다.');
+        }
+      }
+    }
+
+    async function fetchWithRetry(url, options, retries = 5) {
+      const delays = [1000, 2000, 4000, 8000, 16000];
+      for (let i = 0; i < retries; i++) {
+        try {
+          const response = await fetch(url, options);
+          if (!response.ok) {
+            throw new Error(`API 요청 실패 (${response.status})`);
+          }
+          return await response.json();
+        } catch (err) {
+          if (i === retries - 1) throw err;
+          await new Promise(resolve => setTimeout(resolve, delays[i]));
+        }
+      }
+    }
+
+    const fileToBase64 = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = error => reject(error);
+    });
+
+    async function processFile(file) {
+      if (!file) return;
+      
+      if (file.type !== 'application/pdf') {
+        showError('PDF 파일만 업로드 가능합니다.');
+        return;
+      }
+
+      currentPdfFile = file;
+      try {
+        currentPdfBase64 = await fileToBase64(file);
+        
+        // Update UI
+        fileNameEl.textContent = file.name;
+        fileSizeEl.textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+        
+        noFileState.classList.add('hidden');
+        fileSelectedState.classList.remove('hidden');
+        
+        showError(''); // Clear errors
+      } catch (err) {
+        showError('파일을 읽는 중 오류가 발생했습니다.');
+        currentPdfFile = null;
+        currentPdfBase64 = '';
+      }
+    }
+
+    // File Event Listeners
+    fileInput.addEventListener('change', (e) => {
+      processFile(e.target.files[0]);
+    });
+
+    clearFileBtn.addEventListener('click', () => {
+      currentPdfFile = null;
+      currentPdfBase64 = '';
+      fileInput.value = ''; // Reset input
+      
+      noFileState.classList.remove('hidden');
+      fileSelectedState.classList.add('hidden');
+    });
+
+    // Drag and drop support
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-indigo-400', 'bg-indigo-50/50');
+    });
+
+    dropZone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-indigo-400', 'bg-indigo-50/50');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-indigo-400', 'bg-indigo-50/50');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        processFile(e.dataTransfer.files[0]);
+      }
+    });
+
+
+    function updateResultsUI() {
+      // Check if we have any results at all
+      const hasAnyResult = resultsData['잘함'].length > 0 || 
+                           resultsData['보통'].length > 0 || 
+                           resultsData['노력요함'].length > 0;
+
+      if (hasAnyResult) {
+        emptyState.classList.add('hidden');
+        resultsContainer.classList.remove('hidden');
+      }
+
+      // Update counts
+      countExcellent.textContent = resultsData['잘함'].length;
+      countGood.textContent = resultsData['보통'].length;
+      countNeedsImprovement.textContent = resultsData['노력요함'].length;
+
+      // Update active tab styling
+      tabBtns.forEach(btn => {
+        const tabName = btn.dataset.tab;
+        if (tabName === activeTab) {
+          btn.classList.add('border-indigo-600', 'text-indigo-600', 'bg-white');
+          btn.classList.remove('border-transparent', 'text-slate-500', 'bg-slate-50');
+        } else {
+          btn.classList.remove('border-indigo-600', 'text-indigo-600', 'bg-white');
+          btn.classList.add('border-transparent', 'text-slate-500');
+        }
+      });
+
+      // Render list
+      resultsList.innerHTML = '';
+      const currentResults = resultsData[activeTab];
+
+      if (currentResults.length > 0) {
+        noResultsMsg.classList.add('hidden');
+        
+        currentResults.forEach((comment, index) => {
+          const itemDiv = document.createElement('div');
+          itemDiv.className = "group bg-white p-4 rounded-lg border border-slate-200 shadow-sm hover:border-indigo-300 transition-all flex gap-4 items-start";
+          
+          itemDiv.innerHTML = `
+            <div class="flex-shrink-0 w-8 h-8 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center font-bold text-sm">
+              ${index + 1}
+            </div>
+            <p class="flex-1 text-slate-700 leading-relaxed pt-1">
+              ${comment}
+            </p>
+            <button
+              class="copy-btn flex-shrink-0 p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+              title="복사하기"
+            >
+              <i data-lucide="copy" class="w-[18px] h-[18px]"></i>
+            </button>
+          `;
+
+          // Add copy event listener
+          const copyBtn = itemDiv.querySelector('.copy-btn');
+          copyBtn.addEventListener('click', () => copyToClipboard(comment));
+
+          resultsList.appendChild(itemDiv);
+        });
+        
+        // Re-initialize icons for newly added elements
+        lucide.createIcons();
+      } else {
+        noResultsText.textContent = `생성된 결과가 없습니다. 좌측에서 '${activeTab}' 버튼을 눌러 생성해주세요.`;
+        noResultsMsg.classList.remove('hidden');
+      }
+    }
+
+    // Tab click handlers
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        activeTab = e.currentTarget.dataset.tab;
+        updateResultsUI();
+      });
+    });
+
+    function setLoadingState(level, isLoading) {
+      currentLoadingLevel = isLoading ? level : null;
+      
+      const buttons = [
+        { id: 'btn-excellent', name: '잘함', defaultClass: 'bg-indigo-600 hover:bg-indigo-700 hover:shadow', loadingClass: 'bg-indigo-400 cursor-not-allowed' },
+        { id: 'btn-good', name: '보통', defaultClass: 'bg-emerald-600 hover:bg-emerald-700 hover:shadow', loadingClass: 'bg-emerald-400 cursor-not-allowed' },
+        { id: 'btn-needs-improvement', name: '노력요함', defaultClass: 'bg-amber-500 hover:bg-amber-600 hover:shadow', loadingClass: 'bg-amber-400 cursor-not-allowed' }
+      ];
+
+      buttons.forEach(btnInfo => {
+        const btnElement = document.getElementById(btnInfo.id);
+        const defaultIcon = btnElement.querySelector('.default-icon');
+        const loadingIcon = btnElement.querySelector('.loading-icon');
+
+        // Disable all buttons if ANY level is loading
+        if (currentLoadingLevel !== null) {
+          btnElement.disabled = true;
+          
+          if (currentLoadingLevel === btnInfo.name) {
+            // This is the active loading button
+            btnElement.className = `py-3 px-2 rounded-lg font-medium text-white shadow-sm transition-all flex flex-col items-center justify-center gap-1.5 text-sm ${btnInfo.loadingClass}`;
+            defaultIcon.classList.add('hidden');
+            loadingIcon.classList.remove('hidden');
+          } else {
+             // Disable visual style for other buttons
+             btnElement.style.opacity = '0.7';
+          }
+        } else {
+          // Reset all buttons
+          btnElement.disabled = false;
+          btnElement.style.opacity = '1';
+          btnElement.className = `py-3 px-2 rounded-lg font-medium text-white shadow-sm transition-all flex flex-col items-center justify-center gap-1.5 text-sm ${btnInfo.defaultClass}`;
+          defaultIcon.classList.remove('hidden');
+          loadingIcon.classList.add('hidden');
+        }
+      });
+    }
+
+    async function generateComments(targetLevel) {
+      if (!currentPdfBase64) {
+        showError('수행평가 계획서나 평가지 PDF 파일을 먼저 업로드해주세요.');
+        return;
+      }
+
+      setLoadingState(targetLevel, true);
+      showError('');
+
+      let structureGuideline = "";
+      if (targetLevel === "잘함") {
+        structureGuideline = "문서에 포함된 **각 단원별로 정확히 2문장씩** 학생의 강점이나 성취를 서술하여 하나의 문단으로 이어서 작성할 것. (예: 문서에 단원이 3개면 한 평어당 총 6문장으로 구성됨).\n   - ⚠️주의⚠️: 문장 끝에는 \"~할 것으로 기대됨\", \"~하기를 바람\", \"노력이 필요함\" 같은 앞으로의 기대나 조언 문장을 절대 쓰지 마세요. 오직 성취와 잘한 점만 서술하세요.";
+      } else {
+        structureGuideline = "문서에 포함된 **각 단원별로 정확히 2문장씩** ([해당 단원의 현재 수행 수준 1문장] + [해당 단원의 발전 방향/기대됨 1문장]) 작성하여 하나의 문단으로 이어서 작성할 것.";
+      }
+
+      const promptText = `
+첨부된 문서(수행평가 계획서/평가지)의 내용을 철저히 분석하여, 초등학교 학생들을 위한 교과 평어(수행평가 결과 통지용 코멘트)를 작성해주세요.
+
+평가 수준: ${targetLevel}
+
+[매우 중요한 필수 조건]
+1. 문서에 포함된 모든 단원(또는 평가 영역)을 먼저 빠짐없이 파악하세요.
+2. 생성되는 각각의 평어(1개) 안에는 파악된 **모든 단원의 내용이 순서대로 전부 포함**되어야 하며, 하나의 평어 안에서 **각 단원에 대해 반드시 2개의 문장**을 할당하여 하나로 매끄럽게 이어진 문단으로 완성해주세요.
+3. 내용과 어휘가 서로 겹치지 않는 다양한 표현으로 **정확히 25개의 평어**를 생성해주세요.
+4. 평어 내용이나 맨 앞에 단원명(예: [1단원], [4. 잊지 말아야 할 일] 등)이나 숫자, 기호는 **절대 표시하지 마세요**. 문맥이 자연스럽게 내용만으로 이어지게 작성하세요.
+5. 평어 내용에 "짝활동", "짝 활동", "모둠 활동", "모둠활동", "역할극" 이라는 단어나 해당 상황을 암시하는 내용은 **절대 포함하지 마세요**.
+6. **평어 구조:** ${structureGuideline}
+7. 문장의 끝은 반드시 "~(했)음", "~(하)ㅁ", "~보임"과 같이 명사형이나 명사절로 종결하는 개조식 문체(음슴체)를 철저히 사용하세요. (예: 표현함, 이해함, 작성함, 돋보임 등)
+8. **평어 내용에 영어를 절대 섞어 쓰지 마세요.** 모든 전문 용어나 외국어는 한글로 풀어서 작성해야 합니다. (예: Speaking -> 말하기 능력, Phonics -> 소리와 철자의 관계 등)
+`;
+
+      const payload = {
+        contents: [{ 
+          parts: [
+            { text: promptText },
+            { inlineData: { mimeType: "application/pdf", data: currentPdfBase64 } }
+          ] 
+        }],
+        systemInstruction: {
+          parts: [{ text: "당신은 초등학교 교사이며, 주어진 기준에 맞춰 학생들의 수행평가 결과를 바탕으로 전문적인 교과 평어를 작성하는 AI입니다." }]
+        },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "ARRAY",
+            items: { type: "STRING" }
+          }
+        }
+      };
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+        const data = await fetchWithRetry(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (responseText) {
+          const parsedResults = JSON.parse(responseText);
+          resultsData[targetLevel] = parsedResults;
+          activeTab = targetLevel;
+          updateResultsUI();
+        } else {
+          throw new Error("결과를 생성하지 못했습니다.");
+        }
+      } catch (err) {
+        console.error(err);
+        showError(`${targetLevel} 평어를 생성하는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.`);
+      } finally {
+        setLoadingState(targetLevel, false);
+      }
+    }
+
+    // Attach click listeners to generation buttons
+    btnExcellent.addEventListener('click', () => generateComments('잘함'));
+    btnGood.addEventListener('click', () => generateComments('보통'));
+    btnNeedsImprovement.addEventListener('click', () => generateComments('노력요함'));
+
+  </script>
+</body>
+</html>
